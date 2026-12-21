@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --fondo: #eef3fa;
+  --hoja: #ffffff;
+  --tinta: #16203a;
+  --tinta-suave: #4a5672;
+  --linea: #cbd6e6;
+  --borde-control: #7886a0;
+  --cuadricula: #dfe8f4;
+  --cuadricula-fina: #f0f4fa;
+  --primario: #1f4fd8;
+  --primario-suave: #e2eafd;
+  --sobre-primario: #ffffff;
+  --error: #b3202f;
+  --error-suave: #fdeaec;
+  --exito: #0b6b43;
+  --exito-suave: #e0f5ea;
+  --serie-1: #1f4fd8;
+  --serie-2: #c42436;
+  --serie-3: #0b7449;
+  --serie-4: #7a3fc4;
+  --serie-5: #a84b06;
+  --serie-6: #0b6b80;
+  --trazo: 3;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --fondo: #141d33;
+  --hoja: #0c1326;
+  --tinta: #e9effb;
+  --tinta-suave: #adb9d2;
+  --linea: #34415f;
+  --borde-control: #7d8baa;
+  --cuadricula: #25304b;
+  --cuadricula-fina: #172038;
+  --primario: #8fb0ff;
+  --primario-suave: #223159;
+  --sobre-primario: #0c1326;
+  --error: #ff9aa5;
+  --error-suave: #43202c;
+  --exito: #6fdcab;
+  --exito-suave: #163a34;
+  --serie-1: #8fb0ff;
+  --serie-2: #ff8b98;
+  --serie-3: #5fd3a0;
+  --serie-4: #c9a2ff;
+  --serie-5: #ffb068;
+  --serie-6: #6cd0e6;
+}
+
+@theme inline {
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --color-fondo: var(--fondo);
+  --color-hoja: var(--hoja);
+  --color-tinta: var(--tinta);
+  --color-suave: var(--tinta-suave);
+  --color-linea: var(--linea);
+  --color-control: var(--borde-control);
+  --color-primario: var(--primario);
+  --color-primario-suave: var(--primario-suave);
+  --color-sobre-primario: var(--sobre-primario);
+  --color-error: var(--error);
+  --color-error-suave: var(--error-suave);
+  --color-exito: var(--exito);
+  --color-exito-suave: var(--exito-suave);
+}
+
+/* Modo presentación: todo está en rem, así que basta con agrandar la raíz. */
+html[data-presentacion="si"] {
+  font-size: 125%;
+  --trazo: 5;
+}
+@media (min-width: 1024px) {
+  html[data-presentacion="si"] {
+    font-size: 143.75%;
+  }
+}
+
+body {
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: var(--font-sans);
+}
+
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primario);
+  outline-offset: 2px;
+}
+
+/* Mafs usa los colores de la app */
+.MafsView {
+  --mafs-bg: var(--hoja);
+  --mafs-fg: var(--tinta);
+  --mafs-line-color: var(--cuadricula);
+  --grid-line-subdivision-color: var(--cuadricula-fina);
+  font-family: var(--font-sans);
+}
+
+.deslizador {
+  appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.deslizador::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(
+    to right,
+    var(--color-barra, var(--primario)) var(--avance, 50%),
+    var(--linea) var(--avance, 50%)
+  );
+}
+.deslizador::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--linea);
+}
+.deslizador::-moz-range-progress {
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--color-barra, var(--primario));
+}
+.deslizador::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-top: -0.5625rem;
+  border-radius: 50%;
+  background: var(--hoja);
+  border: 0.3125rem solid var(--color-barra, var(--primario));
+}
+.deslizador::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--hoja);
+  border: 0.3125rem solid var(--color-barra, var(--primario));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
