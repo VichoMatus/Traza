@@ -1,3 +1,5 @@
 allowBuilds:
   sharp: false
   unrs-resolver: false
+# Sin esto, pnpm recorta el nombre de la carpeta de drei y Turbopack no la encuentra.
+virtualStoreDirMaxLength: 60
