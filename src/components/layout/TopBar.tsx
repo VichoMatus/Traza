@@ -58,9 +58,12 @@ export function TopBar() {
           <button
             type="button"
             className={setting}
+            title="Cambia los colores de la página"
+            aria-label={theme === "dark" ? "Modo claro" : "Modo oscuro"}
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           >
-            {theme === "dark" ? "Modo claro" : "Modo oscuro"}
+            <span className="max-sm:hidden">{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
+            <span className="sm:hidden">{theme === "dark" ? "Claro" : "Oscuro"}</span>
           </button>
           <button
             type="button"
