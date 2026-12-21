@@ -44,7 +44,8 @@ export function parseView(raw: unknown, fallback: View): View {
     if (!Array.isArray(value) || value.length !== 2) return null;
     const [a, b] = value as unknown[];
     if (typeof a !== "number" || typeof b !== "number") return null;
-    const ok = b - a >= MIN_SPAN && b - a <= MAX_SPAN && Math.abs(a) < 1e6;
+    // Un poco de holgura: el redondeo no debe invalidar un link con el acercamiento máximo.
+    const ok = b - a >= MIN_SPAN * 0.99 && b - a <= MAX_SPAN * 1.01 && Math.abs(a) < 1e6;
     return ok ? [a, b] : null;
   };
   if (typeof raw !== "object" || raw === null) return fallback;

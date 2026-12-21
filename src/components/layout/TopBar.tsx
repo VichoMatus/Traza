@@ -16,7 +16,7 @@ export function TopBar() {
   const pathname = usePathname();
   const theme = useTheme();
   const presentation = usePresentation();
-  const setting = buttonClass("quiet", "px-2.5");
+  const setting = buttonClass("quiet", "px-1.5 sm:px-2.5");
 
   return (
     <header className="border-b border-linea bg-hoja">

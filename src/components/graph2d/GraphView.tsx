@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -105,16 +106,27 @@ export function GraphView({
   }, [view, equal, width, height]);
 
   const shown = graph.view;
-  const unitsPerPixel: [number, number] = [
-    (shown.x[1] - shown.x[0]) / Math.max(1, width),
-    (shown.y[1] - shown.y[0]) / Math.max(1, height),
-  ];
+  // Varios eventos pueden llegar antes de volver a dibujar (dos dedos a la vez):
+  // cada uno parte de la última vista pedida y no de la última dibujada.
+  const latest = useRef(shown);
+  useLayoutEffect(() => {
+    latest.current = shown;
+  });
+  function change(next: View) {
+    latest.current = next;
+    onViewChange?.(next);
+  }
+  function unitsPerPixel(): [number, number] {
+    const { x, y } = latest.current;
+    return [(x[1] - x[0]) / Math.max(1, width), (y[1] - y[0]) / Math.max(1, height)];
+  }
 
   function toMath(clientX: number, clientY: number): [number, number] {
     const box = ref.current?.getBoundingClientRect();
+    const [ux, uy] = unitsPerPixel();
     return [
-      shown.x[0] + (clientX - (box?.left ?? 0)) * unitsPerPixel[0],
-      shown.y[1] - (clientY - (box?.top ?? 0)) * unitsPerPixel[1],
+      latest.current.x[0] + (clientX - (box?.left ?? 0)) * ux,
+      latest.current.y[1] - (clientY - (box?.top ?? 0)) * uy,
     ];
   }
 
@@ -122,7 +134,7 @@ export function GraphView({
     if (!onViewChange) return;
     event.preventDefault();
     const factor = Math.exp(Math.max(-100, Math.min(100, event.deltaY)) / 400);
-    onViewChange(zoomView(shown, factor, toMath(event.clientX, event.clientY)));
+    change(zoomView(latest.current, factor, toMath(event.clientX, event.clientY)));
   });
 
   // React registra "wheel" como pasivo; aquí hace falta evitar que se mueva la página.
@@ -136,9 +148,10 @@ export function GraphView({
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    if (pointers.current.size === 0) moved.current = false;
+    // Con un segundo dedo ya no es un toque.
+    moved.current = pointers.current.size > 0;
     pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
-    if (onViewChange) event.currentTarget.setPointerCapture(event.pointerId);
+    if (onViewChange || onPick) event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -153,21 +166,22 @@ export function GraphView({
     pointers.current.set(event.pointerId, now);
     if (!onViewChange) return;
 
+    const [ux, uy] = unitsPerPixel();
     if (!other) {
-      onViewChange(panView(shown, -dx * unitsPerPixel[0], dy * unitsPerPixel[1]));
+      change(panView(latest.current, -dx * ux, dy * uy));
       return;
     }
     const distance = (point: [number, number]) =>
       Math.max(20, Math.hypot(point[0] - other[0], point[1] - other[1]));
     const middle = toMath((now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
-    const zoomed = zoomView(shown, distance(before) / distance(now), middle);
-    onViewChange(panView(zoomed, (-dx / 2) * unitsPerPixel[0], (dy / 2) * unitsPerPixel[1]));
+    const zoomed = zoomView(latest.current, distance(before) / distance(now), middle);
+    change(panView(zoomed, (-dx / 2) * ux, (dy / 2) * uy));
   }
 
   function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     const wasDown = pointers.current.delete(event.pointerId);
     if (wasDown && !moved.current && event.type === "pointerup" && onPick) {
-      onPick(...toMath(event.clientX, event.clientY), unitsPerPixel);
+      onPick(...toMath(event.clientX, event.clientY), unitsPerPixel());
     }
   }
 
@@ -202,6 +216,8 @@ export function GraphView({
         tabIndex={onViewChange ? 0 : undefined}
         className={cx(
           "absolute inset-0 -outline-offset-4",
+          // La hoja de estilos de Mafs puede cargarse después que la nuestra.
+          "[&_.MafsView]:[--mafs-bg:var(--hoja)]! [&_.MafsView]:[--mafs-fg:var(--tinta)]!",
           onViewChange && "cursor-grab touch-none active:cursor-grabbing",
         )}
         onPointerDown={onPointerDown}

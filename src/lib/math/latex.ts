@@ -437,3 +437,42 @@ export function latexToExpression(source: string): string {
   );
   return new Parser(tokenize(body)).parse();
 }
+
+/** Muestra "sen" en vez de "sin", y las funciones escritas como texto simple con su letra derecha. */
+export function latexToSpanish(source: string): string {
+  return source
+    .replace(/\\(arc)?sin(h?)(?![a-zA-Z])/g, "\\operatorname{$1sen$2}")
+    .replace(PLAIN_FUNCTIONS, "\\operatorname{$&}");
+}
+const PLAIN_FUNCTIONS =
+  /(?<![\\a-zA-Z]|\\(?:operatorname|mathrm|text)\{)(?:arc(?:sen|cos|tan)|senh?|cosh?|tanh?|ln|log|exp)(?![a-zA-Z])/g;
+
+/** Lectura aproximada en español para lectores de pantalla. */
+export function latexToSpeech(source: string): string {
+  let text = source.replace(/\\operatorname\{([a-z]+)\}/gi, " $1 ").replace(/\{,\}/g, ",");
+  const steps: [RegExp, string][] = [
+    [/\\placeholder\{\}/g, " casilla vacía "],
+    [/\\left\|([^|]*)\\right\|/g, " valor absoluto de $1, "],
+    [/\\left|\\right\.?/g, ""],
+    [/\\d?frac(\w)(\w)/g, " $1 sobre $2 "],
+    [/\^2(?!\d)|\^\{2\}/g, " al cuadrado "],
+    [/\^(\w)/g, " elevado a $1 "],
+  ];
+  for (const [pattern, spoken] of steps) text = text.replace(pattern, spoken);
+  // De adentro hacia afuera, hasta que no queden llaves.
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text
+      .replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, " fracción $1 sobre $2, ")
+      .replace(/\\sqrt\{([^{}]*)\}/g, " raíz de $1, ")
+      .replace(/\^\{([^{}]*)\}/g, " elevado a $1, ");
+  }
+  return text
+    .replace(/\\(?:cdot|times)/g, " por ")
+    .replace(/\\div/g, " dividido por ")
+    .replace(/\+/g, " más ")
+    .replace(/-/g, " menos ")
+    .replace(/[\\{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}

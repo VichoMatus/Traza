@@ -31,7 +31,7 @@ export function SectionShell({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-3 px-3 py-3 sm:px-6 sm:py-5">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 max-sm:[&>button]:px-2 max-sm:[&>button]:text-sm sm:gap-2">
         <h1 className="mr-auto w-full text-2xl font-extrabold sm:w-auto sm:text-3xl">{title}</h1>
         <Button onClick={controls.undo} disabled={!controls.canUndo}>
           Deshacer

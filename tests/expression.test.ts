@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileExpression } from "@/lib/math/expression";
+import { latexToSpanish, latexToSpeech } from "@/lib/math/latex";
 
 const value = (source: string, scope = {}) => {
   const result = compileExpression(source, ["x", "y"]);
@@ -97,4 +98,20 @@ describe("errores que ayudan", () => {
       expect(error(source), source).not.toBeNull();
     }
   });
+});
+
+describe("mostrar y leer fórmulas en español", () => {
+  it.each([
+    ["\\sin(x)", "\\operatorname{sen}(x)"],
+    ["\\arcsin x", "\\operatorname{arcsen} x"],
+    ["2sen(x)+ln(x)", "2\\operatorname{sen}(x)+\\operatorname{ln}(x)"],
+    ["\\frac{cos(x)}{2}", "\\frac{\\operatorname{cos}(x)}{2}"],
+    ["\\operatorname{sen}(x)+\\cos(x)", "\\operatorname{sen}(x)+\\cos(x)"],
+  ])("%s", (source, expected) => expect(latexToSpanish(source)).toBe(expected));
+
+  it.each([
+    ["\\frac{x^2}{4}", "fracción x al cuadrado sobre 4,"],
+    ["\\sqrt{x+1}", "raíz de x más 1,"],
+    ["2{,}5x-\\left|x\\right|", "2,5x menos valor absoluto de x,"],
+  ])("lee %s", (source, expected) => expect(latexToSpeech(source)).toBe(expected));
 });
