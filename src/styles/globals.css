@@ -110,6 +110,26 @@ button:disabled {
   font-family: var(--font-sans);
 }
 
+/* El gráfico acompaña mientras se mueven las barras, salvo que no quede espacio para ellas. */
+.grafico-fijo {
+  position: sticky;
+}
+@media (max-height: 30rem) {
+  .grafico-fijo {
+    position: static;
+  }
+}
+@media (max-height: 44rem) {
+  body[data-teclado] .grafico-fijo {
+    position: static;
+  }
+}
+@media (max-width: 47.99rem) {
+  html[data-presentacion="si"] body[data-teclado] .grafico-fijo {
+    position: static;
+  }
+}
+
 .deslizador {
   appearance: none;
   width: 100%;

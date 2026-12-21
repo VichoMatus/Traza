@@ -92,8 +92,8 @@ export function Challenges({ tabs }: { tabs: ReactNode }) {
   // En celular el resultado puede quedar bajo el borde de la pantalla.
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (checked.count > 0) resultRef.current?.scrollIntoView({ block: "nearest" });
-  }, [checked.count]);
+    if (checked.count > 0 || success) resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [checked.count, success]);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const view = useMemo(() => viewFor(challenge), [challenge]);
@@ -206,7 +206,8 @@ export function Challenges({ tabs }: { tabs: ReactNode }) {
               Revisar
             </Button>
           )}
-          <div ref={resultRef} role="status" className="scroll-mb-3">
+          <div ref={resultRef} className="flex scroll-mb-3 flex-col gap-4">
+          <div role="status">
             {success ? (
               <div className="rounded-lg bg-exito-suave p-3">
                 <p className="flex items-start gap-2 font-semibold">
@@ -247,6 +248,7 @@ export function Challenges({ tabs }: { tabs: ReactNode }) {
               Siguiente reto
             </Button>
           )}
+          </div>
         </>
       }
     />

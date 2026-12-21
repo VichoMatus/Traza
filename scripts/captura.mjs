@@ -21,7 +21,7 @@ await page.addInitScript(
   },
   [theme, present],
 );
-await page.goto((process.env.BASE ?? "http://localhost:3210") + path, { waitUntil: "load" });
+await page.goto((process.env.BASE ?? "http://localhost:3000") + path, { waitUntil: "load" });
 await page.waitForTimeout(1500);
 const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 console.log(extra > 0 ? `DESBORDE HORIZONTAL: ${extra}px` : "sin desborde horizontal");

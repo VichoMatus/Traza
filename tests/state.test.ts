@@ -31,6 +31,8 @@ describe("historial", () => {
     for (let i = 1; i < 20; i++) h = push(h, i, i * 50, "a");
     expect(undo(h).present).toBe(0);
     expect(undo(push(h, 99, 9999, "a")).present).toBe(19);
+    // Con el dedo aún apretado, una pausa larga no corta el arrastre.
+    expect(undo(push(h, 99, 9999, "a", true)).present).toBe(0);
   });
 });
 

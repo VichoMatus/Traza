@@ -12,12 +12,19 @@ export interface SampleOptions {
 }
 
 const REFINE_DEPTH = 7;
+const MAX_EVALUATIONS = 40_000;
 
 export function sampleFunction(
-  f: RealFunction,
+  source: RealFunction,
   [from, to]: [number, number],
   { yRange, samples = 500 }: SampleOptions,
 ): Point[][] {
+  // Tope de trabajo: tan(999x) no puede congelar un celular.
+  let budget = MAX_EVALUATIONS;
+  const f = (x: number) => {
+    budget--;
+    return source(x);
+  };
   const height = Math.max(yRange[1] - yRange[0], 1e-9);
   const middle = (yRange[0] + yRange[1]) / 2;
   const tolerance = height / 1500;
@@ -48,6 +55,10 @@ export function sampleFunction(
         if (edge[0] !== b[0]) approach(edge, b, "start");
       }
       return;
+    }
+    if (budget < 0) {
+      if (Math.abs(b[1] - a[1]) > height / 2) cut();
+      return add(b);
     }
     const offscreen =
       Math.min(a[1], b[1]) > yRange[1] + height || Math.max(a[1], b[1]) < yRange[0] - height;

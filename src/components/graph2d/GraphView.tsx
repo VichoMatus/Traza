@@ -64,6 +64,8 @@ export interface GraphViewProps {
   className?: string;
   /** Elementos SVG: <Curve>, componentes de Mafs, etc. */
   children?: ReactNode;
+  /** Marcas y rótulos SVG que van encima de las curvas y de los números de los ejes. */
+  marks?: ReactNode;
   /** HTML encima del gráfico (posicionado con absolute). */
   overlay?: ReactNode;
 }
@@ -80,6 +82,7 @@ export function GraphView({
   yName = "y",
   className = "h-[42dvh] min-h-64 lg:h-[72dvh]",
   children,
+  marks,
   overlay,
 }: GraphViewProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -218,6 +221,7 @@ export function GraphView({
           "absolute inset-0 -outline-offset-4",
           // La hoja de estilos de Mafs puede cargarse después que la nuestra.
           "[&_.MafsView]:[--mafs-bg:var(--hoja)]! [&_.MafsView]:[--mafs-fg:var(--tinta)]!",
+          !onViewChange && "[&_.MafsView]:touch-pan-y!",
           onViewChange && "cursor-grab touch-none active:cursor-grabbing",
         )}
         onPointerDown={onPointerDown}
@@ -235,8 +239,10 @@ export function GraphView({
             pan={false}
           >
             <GraphContext.Provider value={graph}>
-              <Grid xUnit={xUnit} xName={xName} yName={yName} />
+              <Grid xUnit={xUnit} />
               {children}
+              <AxisLabels xUnit={xUnit} xName={xName} yName={yName} />
+              {marks}
             </GraphContext.Provider>
           </Mafs>
         )}
@@ -277,22 +283,22 @@ const FORMATS: Record<AxisUnit, (value: number) => string> = {
   degrees: formatDegrees,
 };
 
-function Grid({ xUnit, xName, yName }: { xUnit: AxisUnit; xName: string; yName: string }) {
-  const { view, width, height, toPixels } = useGraph();
+/** Marcas de los ejes y bordes en píxeles, iguales para la cuadrícula y los números. */
+function axisMarks(graph: Graph, xUnit: AxisUnit) {
+  const { view, width, height, toPixels } = graph;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const stepX = tickStep(view.x[1] - view.x[0], width / (rem * 4), xUnit);
-  const stepY = tickStep(view.y[1] - view.y[0], height / (rem * 3));
+  const stepY = tickStep(view.y[1] - view.y[0], height / (rem * 2.25));
   const xs = ticks(view.x, stepX);
   const ys = ticks(view.y, stepY);
   const [left, top] = toPixels(view.x[0], view.y[1]);
-  const right = left + width;
-  const bottom = top + height;
-  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-  // Los números se quedan pegados al borde cuando el eje sale de la pantalla.
-  const labelY = clamp(0, top + rem * 0.2, bottom - rem * 1.5) + rem * 1.05;
-  const labelX = clamp(0, left + rem * 2.6, right - rem * 0.3) - rem * 0.35;
-  const text = { fontSize: "0.875rem", fill: "var(--tinta-suave)" };
+  return { rem, xs, ys, left, top, right: left + width, bottom: top + height };
+}
 
+function Grid({ xUnit }: { xUnit: AxisUnit }) {
+  const graph = useGraph();
+  const { toPixels } = graph;
+  const { xs, ys, left, top, right, bottom } = axisMarks(graph, xUnit);
   return (
     <g aria-hidden>
       {xs.map((x) => {
@@ -309,6 +315,22 @@ function Grid({ xUnit, xName, yName }: { xUnit: AxisUnit; xName: string; yName: 
       })}
       <line x1={left} x2={right} y1={0} y2={0} stroke="var(--tinta-suave)" strokeWidth={1.5} />
       <line x1={0} x2={0} y1={top} y2={bottom} stroke="var(--tinta-suave)" strokeWidth={1.5} />
+    </g>
+  );
+}
+
+function AxisLabels({ xUnit, xName, yName }: { xUnit: AxisUnit; xName: string; yName: string }) {
+  const graph = useGraph();
+  const { toPixels } = graph;
+  const { rem, xs, ys, left, top, right, bottom } = axisMarks(graph, xUnit);
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  // Los números se quedan pegados al borde cuando el eje sale de la pantalla.
+  const labelY = clamp(0, top + rem * 0.2, bottom - rem * 1.5) + rem * 1.05;
+  const labelX = clamp(0, left + rem * 2.6, right - rem * 0.3) - rem * 0.35;
+  const text = { fontSize: "0.875rem", fill: "var(--tinta-suave)" };
+
+  return (
+    <g aria-hidden>
       {xs.map((x) => {
         const [px] = toPixels(x, 0);
         if (x === 0 || px < left + rem || px > right - rem * 1.6) return null;

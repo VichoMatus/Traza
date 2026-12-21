@@ -23,7 +23,7 @@ import {
 } from "@/lib/math/sinusoidal";
 import { useSectionState } from "@/lib/state/useSectionState";
 import { usePlayback } from "./motion";
-import { C_STEP, EXAMPLE, MARKS, SECTION, parseExplore, snap, type ExploreState, type Mark } from "./state";
+import { C_STEP, EXAMPLE, MARKS, SECTION, parseExplore, snap, type Mark } from "./state";
 import { circleTitle, PointControls, UnitCircle } from "./UnitCircle";
 import { COLORS, MovingPoint, WaveMarks } from "./WaveMarks";
 
@@ -35,22 +35,14 @@ const MARK_NAMES: Record<Mark, string> = {
   original: "Función original",
 };
 
-const GRAPH_HEIGHT = "h-[36dvh] min-h-60 lg:h-[48dvh]";
+const GRAPH_HEIGHT = "h-[32dvh] min-h-56 lg:h-[48dvh]";
 /** Pausa que separa un movimiento de otro cuando se usa el teclado. */
 const GESTURE_MS = 900;
 
-export function Explore({
-  tabs,
-  onState,
-}: {
-  tabs: ReactNode;
-  /** Avisa el último estado, para recuperarlo al volver desde Retos. */
-  onState: (state: ExploreState) => void;
-}) {
+export function Explore({ tabs }: { tabs: ReactNode }) {
   const section = useSectionState(SECTION, EXAMPLE, parseExplore);
   const { state, set } = section;
   const { wave, unit, show } = state;
-  useEffect(() => onState(state), [state, onState]);
 
   // La frase compara con la onda que había al empezar a mover la barra.
   const [before, setBefore] = useState<Sinusoid | null>(null);
@@ -130,13 +122,17 @@ export function Explore({
                   view={view}
                   xUnit={unit}
                   className={`${GRAPH_HEIGHT} @min-[76rem]:rounded-l-none`}
+                  marks={
+                    <>
+                      <WaveMarks wave={wave} unit={unit} show={show} />
+                      <MovingPoint wave={wave} motion={playback.motion} />
+                    </>
+                  }
                 >
                   {show.original && (
                     <Curve f={original} color={COLORS.original} dash="4 5" weight={0.7} opacity={0.75} />
                   )}
                   <Curve f={f} />
-                  <WaveMarks wave={wave} unit={unit} show={show} />
-                  <MovingPoint wave={wave} motion={playback.motion} />
                 </GraphView>
               </div>
             </div>
@@ -147,16 +143,6 @@ export function Explore({
         }
         panel={
           <>
-            <Segmented
-              label="Función"
-              hideLabel
-              options={[
-                { value: "sen", label: "Seno" },
-                { value: "cos", label: "Coseno" },
-              ]}
-              value={wave.fn}
-              onChange={(fn) => change("fn", fn)}
-            />
             <div className="flex flex-col gap-1" onPointerDown={holdGesture}>
               <Slider
                 label="A"
@@ -201,6 +187,16 @@ export function Explore({
                 onChange={(d) => change("d", snap(d, 10))}
               />
             </div>
+            <Segmented
+              label="Función"
+              hideLabel
+              options={[
+                { value: "sen", label: "Seno" },
+                { value: "cos", label: "Coseno" },
+              ]}
+              value={wave.fn}
+              onChange={(fn) => change("fn", fn)}
+            />
 
             <div className="flex flex-col gap-2 border-t border-linea pt-3 @min-[76rem]:hidden">
               <h2 className="text-lg font-bold">{circleTitle(wave)}</h2>
@@ -210,7 +206,7 @@ export function Explore({
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-linea pt-3">
               <Value name="Amplitud |A|" color={COLORS.amplitude}>
-                {flat === null ? formatNumber(Math.abs(wave.a)) : "0"}
+                {flat === null || wave.a === 0 ? formatNumber(Math.abs(wave.a)) : "No tiene"}
               </Value>
               <Value name="Período" color={COLORS.period}>
                 {flat === null ? formatPeriod(wave.b, unit) : "No tiene"}

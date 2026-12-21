@@ -11,18 +11,25 @@ type Token =
   | { type: "op"; value: "+" | "-" | "*" | "/" | "=" }
   | { type: "open" | "close"; value: string }
   | { type: "bar"; side: "left" | "right" | "any" }
-  | { type: "frac" | "sqrt" | "sup" | "sub" | "empty" | "openBracket" | "closeBracket" };
+  | { type: "frac" | "sqrt" | "rootSign" | "sup" | "sub" | "empty" | "openBracket" | "closeBracket" };
 
 /** Nombre escrito -> función de math.js. */
 export const FUNCTION_NAMES: Readonly<Record<string, string>> = {
-  sen: "sin", sin: "sin", cos: "cos", tan: "tan", tg: "tan",
+  // "asen" no está: en "a sen(x)" pegado, la a es un parámetro.
+  sen: "sin", seno: "sin", sin: "sin", cos: "cos", coseno: "cos",
+  tan: "tan", tangente: "tan", tg: "tan",
   cot: "cot", cotg: "cot", sec: "sec", csc: "csc", cosec: "csc",
-  arcsen: "asin", arcsin: "asin", asin: "asin", asen: "asin",
-  arccos: "acos", acos: "acos", arctan: "atan", arctg: "atan", atan: "atan",
+  arcsen: "asin", arcsin: "asin",
+  arccos: "acos", arctan: "atan", arctg: "atan",
   senh: "sinh", sinh: "sinh", cosh: "cosh", tanh: "tanh",
   ln: "log", log: "log10", exp: "exp", abs: "abs", sqrt: "sqrt", raiz: "sqrt",
 };
-const INVERSE: Readonly<Record<string, string>> = { sin: "asin", cos: "acos", tan: "atan" };
+export const INVERSE: Readonly<Record<string, string>> = {
+  sin: "asin", cos: "acos", tan: "atan", cot: "acot", sec: "asec", csc: "acsc",
+  sinh: "asinh", cosh: "acosh", tanh: "atanh",
+};
+/** Largo máximo de una función: más larga, el gráfico se pondría lento. */
+export const MAX_SOURCE = 500;
 const NAMES_BY_LENGTH = Object.keys(FUNCTION_NAMES).sort((a, b) => b.length - a.length);
 const GREEK = ["alpha", "beta", "theta", "omega", "phi", "lambda"];
 const SPACES = /^(?:\s|~|\\[,;:!> ]|\\q?quad(?![a-zA-Z])|\\displaystyle(?![a-zA-Z])|\\limits(?![a-zA-Z]))+/;
@@ -98,7 +105,7 @@ function tokenize(source: string): Token[] {
     else if (char === "²") tokens.push({ type: "sup" }, { type: "number", value: "2" });
     else if (char === "³") tokens.push({ type: "sup" }, { type: "number", value: "3" });
     else if (char === "π") tokens.push({ type: "letter", value: "pi" });
-    else if (char === "√") tokens.push({ type: "sqrt" });
+    else if (char === "√") tokens.push({ type: "rootSign" });
     else throw new MathInputError(messages.unknownSymbol(char));
   }
   return tokens;
@@ -145,7 +152,8 @@ function splitLetters(letters: string, beforeParenthesis: boolean): Token[] {
       i++;
     }
   }
-  if (beforeParenthesis && loose.length >= 3) {
+  // Con x o y lo más probable es un producto, como abx(x+1).
+  if (beforeParenthesis && loose.length >= 3 && !/[xy]/.test(loose)) {
     throw new MathInputError(messages.unknownFunction(loose, closest(loose)));
   }
   return tokens;
@@ -242,14 +250,14 @@ class Parser {
     if (token.type === "bar") {
       return token.side === "left" || (token.side === "any" && !this.insideBars);
     }
-    return ["number", "letter", "fn", "open", "frac", "sqrt", "empty"].includes(token.type);
+    return ["number", "letter", "fn", "open", "frac", "sqrt", "rootSign", "empty"].includes(token.type);
   }
 
   private power(after?: string): string {
     let base = this.primary(after);
     while (this.peek()?.type === "sup") {
       this.position++;
-      base = `(${base} ^ ${this.argument(messages.emptyPower)})`;
+      base = powerOf(base, this.argument(messages.emptyPower));
     }
     if (this.peek()?.type === "sub") throw new MathInputError(messages.subscript);
     return base;
@@ -322,7 +330,7 @@ class Parser {
       case "open":
         return this.group(messages.emptyParentheses);
       case "bar":
-        if (token.side === "right" || (token.side === "any" && this.insideBars)) {
+        if (token.side === "right") {
           throw new MathInputError(after ? messages.missingAfter(after) : messages.emptyBars);
         }
         return this.bars();
@@ -333,6 +341,9 @@ class Parser {
       }
       case "sqrt":
         return this.root();
+      case "rootSign":
+        this.position++;
+        return `sqrt(${this.primary()})`;
       case "fn":
         return this.functionCall(token.value);
       case "empty":
@@ -387,14 +398,21 @@ class Parser {
       this.position++;
       power = this.argument(messages.emptyPower);
       const inverse = INVERSE[fn];
+      if (power === "(-1)" && !inverse) {
+        throw new MathInputError(messages.noInverse(displayName(fn)));
+      }
       if (power === "(-1)" && inverse) {
         name = inverse;
         power = null;
       }
     }
+    const [digits, following] = [this.peek(), this.tokens[this.position + 1]];
+    if (fn === "log10" && !base && digits?.type === "number" && digits.value === "10" && following?.type === "open") {
+      this.position++; // log10(x): el 10 es la base.
+    }
     const inside = this.functionArgument(fn);
     const call = base === null ? `${name}(${inside})` : `(log(${inside}) / log(${base}))`;
-    return power === null ? call : `(${call} ^ ${power})`;
+    return power === null ? call : powerOf(call, power);
   }
 
   /** sen(x) usa el paréntesis; "sen 2x" toma todo hasta el próximo signo o función. */
@@ -411,6 +429,10 @@ class Parser {
       throw new MathInputError(missing);
     }
     let argument = this.power();
+    // sen2(x+1) es sen(2(x+1)).
+    if (first.type === "number" && argument === first.value && this.peek()?.type === "open") {
+      argument = `(${argument} * ${this.power()})`;
+    }
     while (this.startsFactor()) {
       const next = this.peek();
       if (next?.type === "fn" || next?.type === "open" || next?.type === "bar") break;
@@ -419,6 +441,21 @@ class Parser {
     return argument;
   }
 }
+
+/** x^(1/3) existe también para x negativo, igual que la raíz cúbica. */
+function powerOf(base: string, exponent: string): string {
+  const match = /^\((-)?\(?(-)?(\d+)\)? \/ (\d+)\)+$/.exec(exponent);
+  if (match) {
+    const [top, bottom] = [Number(match[3]), Number(match[4])];
+    const divisor = gcd(top, bottom);
+    const root = bottom / divisor;
+    const sign = Boolean(match[1]) !== Boolean(match[2]) ? "-" : "";
+    if (root > 1 && root % 2 === 1) return `(nthRoot(${base}, ${root}) ^ (${sign}${top / divisor}))`;
+  }
+  return `(${base} ^ ${exponent})`;
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? Math.max(1, a) : gcd(b, a % b));
 
 export function displayName(fn: string): string {
   const names: Record<string, string> = {
@@ -429,13 +466,25 @@ export function displayName(fn: string): string {
 }
 
 export function latexToExpression(source: string): string {
-  if (source.length > 2000) throw new MathInputError(messages.tooLong);
+  if (source.length > MAX_SOURCE) throw new MathInputError(messages.tooLong);
   // "y = ...", "f(x) = ..." y "z = ..." se aceptan: solo importa el lado derecho.
   const body = source.replace(
     /^\s*(?:[yz]|[a-zA-Z]\s*(?:\\m?left)?\(\s*x\s*(?:,\s*y\s*)?(?:\\m?right)?\))\s*=/,
     "",
   );
-  return new Parser(tokenize(body)).parse();
+  const tokens = tokenize(body);
+  try {
+    return new Parser([...tokens]).parse();
+  } catch (error) {
+    // En ||x|-1| no se sabe qué barra abre y cuál cierra: se prueba decidiéndolo por el contexto.
+    if (!tokens.some(({ type }) => type === "bar")) throw error;
+    try {
+      const anySide = tokens.map((token) => (token.type === "bar" ? { ...token, side: "any" as const } : token));
+      return new Parser(anySide).parse();
+    } catch {
+      throw error;
+    }
+  }
 }
 
 /** Muestra "sen" en vez de "sin", y las funciones escritas como texto simple con su letra derecha. */
@@ -475,4 +524,22 @@ export function latexToSpeech(source: string): string {
     .replace(/[\\{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Quita los delimitadores sin apertura: "\\left.x\\right)" queda en "x". */
+export function dropOpenFence(latex: string): string {
+  const opening = "\\left.";
+  const start = latex.indexOf(opening);
+  if (start < 0) return latex;
+  const inside = start + opening.length;
+  const fence = /\\(left|right)(?![a-zA-Z])\s*(?:\\[a-zA-Z]+|\\?.)/g;
+  fence.lastIndex = inside;
+  let depth = 1;
+  for (let match = fence.exec(latex); match; match = fence.exec(latex)) {
+    depth += match[1] === "left" ? 1 : -1;
+    if (depth === 0) {
+      return latex.slice(0, start) + latex.slice(inside, match.index) + latex.slice(fence.lastIndex);
+    }
+  }
+  return latex;
 }

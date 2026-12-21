@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileExpression } from "@/lib/math/expression";
+import { dropOpenFence } from "@/lib/math/latex";
 import { latexToSpanish, latexToSpeech } from "@/lib/math/latex";
 
 const value = (source: string, scope = {}) => {
@@ -49,12 +50,39 @@ describe("escribir funciones", () => {
     ["\\mleft(x+1\\mright)\\mleft(x-1\\mright)", 3],
     ["-\\frac{x}{2}", -1],
     ["6/2x", 6],
+    ["cos2(x-1)", Math.cos(2)],
+    ["sen2x(x+1)", 3 * Math.sin(4)],
+    ["log10(x)", Math.log10(2)],
+    ["log10x", Math.log10(20)],
+    ["x^{\\frac13}", Math.cbrt(2)],
+    ["(-8x)^{\\frac{2}{3}}", Math.cbrt(16) ** 2],
+    ["(-x)^{-\\frac{1}{3}}", -1 / Math.cbrt(2)],
+    ["x^{\\frac{2}{4}}", Math.SQRT2],
+    ["||x|-1|", 1],
+    ["\\left|\\right|x\\left|-1\\right|", 1],
+    ["√12", Math.sqrt(12)],
+    ["seno(x)", Math.sin(2)],
+    ["\\sinh^{-1}(x)", Math.asinh(2)],
   ])("%s", (source, expected) => expect(value(source)).toBeCloseTo(expected, 10));
 
   it("detecta las letras que necesitan barra", () => {
     const result = compileExpression("ax^2+bx+c+e+\\pi");
     expect(result.ok && result.parameters).toEqual(["a", "b", "c"]);
     expect(value("ax+i", { a: 3, i: 1 })).toBe(7);
+  });
+
+  it("a pegada a una función es un parámetro", () => {
+    for (const source of ["asen(x)", "acos(x)", "atan(x)", "abx(x+1)"]) {
+      const result = compileExpression(source);
+      expect(result.ok && result.parameters[0], source).toBe("a");
+    }
+  });
+
+  it("no se congela derivando productos largos", () => {
+    const result = compileExpression("xy".repeat(100), ["x", "y"]);
+    const start = performance.now();
+    expect(result.ok && result.derivative("x")).toBeNull();
+    expect(performance.now() - start).toBeLessThan(200);
   });
 
   it("devuelve NaN fuera del dominio, sin lanzar errores", () => {
@@ -91,6 +119,7 @@ describe("errores que ayudan", () => {
     ["x!", /«!»/],
     ["|x", /valor absoluto/],
     ["()", /vacío/],
+    ["\\ln^{-1}(x)", /1\/ln/],
   ])("%s", (source, expected) => expect(error(source)).toMatch(expected));
 
   it("no ejecuta nada fuera de la lista", () => {
@@ -114,4 +143,13 @@ describe("mostrar y leer fórmulas en español", () => {
     ["\\sqrt{x+1}", "raíz de x más 1,"],
     ["2{,}5x-\\left|x\\right|", "2,5x menos valor absoluto de x,"],
   ])("lee %s", (source, expected) => expect(latexToSpeech(source)).toBe(expected));
+});
+
+describe("borrar paréntesis", () => {
+  it.each([
+    ["\\operatorname{sen}\\left.\\right)", "\\operatorname{sen}"],
+    ["\\left(\\left.x\\right|\\right)", "\\left(x\\right)"],
+    ["\\left.\\left(x\\right)+1\\right)y", "\\left(x\\right)+1y"],
+    ["\\left(x\\right)", "\\left(x\\right)"],
+  ])("%s", (source, expected) => expect(dropOpenFence(source)).toBe(expected));
 });

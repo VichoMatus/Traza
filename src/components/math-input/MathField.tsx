@@ -2,6 +2,7 @@
 
 import type { MathfieldElement } from "mathlive";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Tex } from "@/components/ui/Tex";
 import { latexToSpanish, latexToSpeech } from "@/lib/math/latex";
 import { MathKeyboard } from "./MathKeyboard";
@@ -19,6 +20,8 @@ export interface MathFieldProps {
   prefix?: string;
   /** Letras que ofrece el teclado en pantalla. */
   variables?: readonly ("x" | "y")[];
+  /** Enfoca el campo al aparecer (y abre el teclado en pantallas táctiles). */
+  autoFocus?: boolean;
 }
 
 const PAUSE = 700;
@@ -28,7 +31,7 @@ const DOCKED = "(max-width: 47.99rem)";
 /** Solo un teclado abierto a la vez en toda la página. */
 let closeOther: (() => void) | null = null;
 
-export function MathField({ value, onChange, label, error = null, prefix, variables }: MathFieldProps) {
+export function MathField({ value, onChange, label, error = null, prefix, variables, autoFocus = false }: MathFieldProps) {
   const id = useId();
   const host = useRef<HTMLDivElement>(null);
   const entry = useRef<HTMLDivElement>(null);
@@ -38,6 +41,7 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
   const current = useRef<string | null>(null);
   const [field, setField] = useState<MathfieldElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [shownError, setShownError] = useState<string | null>(null);
   const [speech, setSpeech] = useState("");
 
@@ -61,7 +65,7 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
         element.addEventListener("input", () => emit(read(element)));
         setField(element);
       },
-      (reason) => console.error("No se pudo cargar el editor de fórmulas", reason),
+      () => !cancelled && setFailed(true),
     );
     return () => {
       cancelled = true;
@@ -76,6 +80,16 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
     current.current = value;
     field.setValue(latexToSpanish(value), { silenceNotifications: true });
   }, [field, value]);
+
+  useEffect(() => {
+    if (!field || !autoFocus) return;
+    const frame = requestAnimationFrame(() => {
+      field.focus();
+      entry.current?.scrollIntoView({ block: "nearest" });
+      if (matchMedia("(pointer: coarse)").matches) setOpen(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [field, autoFocus]);
 
   // El error espera una pausa al teclear, pero se va apenas se corrige.
   if (!error && shownError) setShownError(null);
@@ -126,12 +140,14 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
     if (!open || !panel || !visible || !matchMedia(DOCKED).matches) return;
     const { body } = document;
     body.style.paddingBottom = `${panel.offsetHeight}px`;
+    body.dataset.teclado = "";
     const rect = visible.getBoundingClientRect();
     const limit = panel.getBoundingClientRect().top - 12;
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 4);
     if (rect.bottom > limit || !visible.contains(top)) window.scrollBy({ top: rect.bottom - limit });
     return () => {
       body.style.paddingBottom = "";
+      delete body.dataset.teclado;
     };
   }, [open, shownError]);
 
@@ -159,7 +175,7 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
         }
       }}
     >
-      <div ref={entry}>
+      <div ref={entry} className="scroll-mt-[50dvh] scroll-mb-20 lg:scroll-mt-4">
         <div
           className={`flex min-h-13 items-center rounded-lg border bg-hoja pl-3 has-[math-field:focus]:outline-3 has-[math-field:focus]:outline-offset-1 has-[math-field:focus]:outline-primario ${
             shownError ? "border-error" : "border-control"
@@ -215,6 +231,12 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
           )}
         </p>
       </div>
+      {failed && (
+        <div role="alert" className="mt-1.5 flex flex-wrap items-center gap-2">
+          <p>No se pudo cargar el campo para escribir. Revisa tu conexión.</p>
+          <Button onClick={() => window.location.reload()}>Volver a intentar</Button>
+        </div>
+      )}
       <span className="sr-only" aria-live="polite">
         {speech}
       </span>

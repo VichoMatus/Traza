@@ -30,5 +30,6 @@ export const messages = {
   missingBetween: (first: string, second: string) =>
     `Hay dos signos seguidos: ${op(first)} y ${op(second)}. Borra uno.`,
   missingArgument: (name: string) => `A «${name}» le falta el valor. Por ejemplo: ${name}(x)`,
+  noInverse: (name: string) => `Para dividir, escribe 1/${name}(x) en vez de ${name}⁻¹(x).`,
   onlyX: "Aquí la función depende solo de x. Cambia la y por x.",
 } as const;

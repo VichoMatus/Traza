@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type FocusEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import type { SectionState } from "@/lib/state/useSectionState";
 import { ShareButton } from "./ShareButton";
@@ -29,6 +29,17 @@ export function SectionShell({
   panel: ReactNode;
   below?: ReactNode;
 }) {
+  const graphRef = useRef<HTMLDivElement>(null);
+
+  /** Al navegar con teclado, el gráfico fijo no debe tapar el control enfocado. */
+  function uncover(event: FocusEvent<HTMLDivElement>) {
+    const box = graphRef.current?.getBoundingClientRect();
+    const target = event.target.getBoundingClientRect();
+    if (!box || !event.target.matches(":focus-visible") || target.left >= box.right) return;
+    const hidden = box.bottom + 56 - target.top;
+    if (hidden > 0) window.scrollBy({ top: -hidden });
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-3 px-3 py-3 sm:px-6 sm:py-5">
       <div className="flex flex-wrap items-center gap-1.5 max-sm:[&>button]:px-2 max-sm:[&>button]:text-sm sm:gap-2">
@@ -42,10 +53,15 @@ export function SectionShell({
       </div>
       {tabs}
       <div className="grid flex-1 grid-cols-1 content-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:gap-6">
-        <div className="sticky top-0 z-10 -mx-3 min-w-0 bg-fondo px-3 pb-1 sm:-mx-6 sm:px-6 lg:top-4 lg:mx-0 lg:self-start lg:px-0">
+        <div
+          ref={graphRef}
+          className="grafico-fijo top-0 z-10 -mx-3 min-w-0 bg-fondo px-3 pb-1 sm:-mx-6 sm:px-6 lg:top-4 lg:mx-0 lg:self-start lg:px-0"
+        >
           {graph}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">{panel}</div>
+        <div className="flex min-w-0 flex-col gap-4" onFocus={uncover}>
+          {panel}
+        </div>
       </div>
       {below}
     </div>

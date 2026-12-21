@@ -14,6 +14,7 @@ import { formatNumber } from "@/lib/math/format";
 import { contourCurves, contourLevels, cutCurve, cutDescription } from "@/lib/math/surface";
 import { useSectionState } from "@/lib/state/useSectionState";
 import { CutGraph } from "./CutGraph";
+import type { Graph3DProps } from "./Graph3D";
 import {
   AXES,
   INITIAL,
@@ -27,8 +28,20 @@ import {
   withFormula,
 } from "./model";
 
+function LoadFailed() {
+  return (
+    <div className="flex h-full flex-col items-start justify-center gap-3 p-5">
+      <p>
+        <strong>No se pudo cargar el gráfico 3D.</strong> Revisa tu conexión. Mientras tanto puedes
+        usar el gráfico plano del corte.
+      </p>
+      <Button onClick={() => window.location.reload()}>Volver a intentar</Button>
+    </div>
+  );
+}
+
 // three pesa bastante: se descarga solo al entrar a esta sección.
-const Graph3D = dynamic(() => import("./Graph3D"), {
+const Graph3D = dynamic<Graph3DProps>(() => import("./Graph3D").catch(() => ({ default: LoadFailed })), {
   ssr: false,
   loading: () => <p className="grid h-full place-items-center text-suave">Cargando el gráfico 3D…</p>,
 });

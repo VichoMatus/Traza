@@ -23,9 +23,11 @@ export function push<T>(
   next: T,
   now: number,
   group: string | null = null,
+  /** Sigue siendo el mismo arrastre, aunque haya una pausa larga. */
+  held = false,
 ): History<T> {
   if (Object.is(next, history.present)) return history;
-  if (group !== null && group === history.group && now - history.time < GROUP_MS) {
+  if (group !== null && group === history.group && (held || now - history.time < GROUP_MS)) {
     return { ...history, present: next, future: [], time: now };
   }
   return {

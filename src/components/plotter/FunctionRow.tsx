@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { MathField } from "@/components/math-input/MathField";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -22,39 +22,18 @@ export function FunctionRow({
   onRemove: () => void;
 }) {
   const { name, latex, color, hidden } = item;
-  const ref = useRef<HTMLLIElement>(null);
   const [choosingColor, setChoosingColor] = useState(false);
   const colorsId = useId();
 
-  useEffect(() => {
-    if (!autoFocus) return;
-    // El campo puede tardar un momento en aparecer.
-    let tries = 0;
-    let frame = 0;
-    const focus = () => {
-      const field = ref.current?.querySelector<HTMLElement>("math-field, input, textarea");
-      field?.focus();
-      if (field?.matches(":focus, :focus-within")) {
-        ref.current?.scrollIntoView({ block: "nearest" });
-      } else if (tries++ < 60) {
-        frame = requestAnimationFrame(focus);
-      }
-    };
-    frame = requestAnimationFrame(focus);
-    return () => cancelAnimationFrame(frame);
-  }, [autoFocus]);
-
   return (
-    <li
-      ref={ref}
-      className="scroll-mt-[50dvh] scroll-mb-4 border-b border-linea pb-2 lg:scroll-mt-4"
-    >
+    <li className="border-b border-linea pb-2">
       <MathField
         label={`Función ${name}`}
         prefix={`${name}(x) =`}
         value={latex}
         onChange={(value) => value !== latex && onChange({ latex: value })}
         error={error}
+        autoFocus={autoFocus}
       />
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button

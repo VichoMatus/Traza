@@ -786,8 +786,10 @@ function emptyLevel(f: SurfaceFunction, box: Box, k: number, plane: string): str
   if (!heights) return "Aquí la superficie no existe.";
   const tolerance = (box.z[1] - box.z[0]) * 1e-6;
   const [min, max] = [heights.min.value, heights.max.value];
+  if (k === min || k === max) return `${plane} apenas toca la superficie.`;
+  // Puede ser un error de redondeo o una función que se acerca sin llegar, como e^x a 0.
   if (Math.abs(k - min) <= tolerance || Math.abs(k - max) <= tolerance) {
-    return `${plane} apenas toca la superficie.`;
+    return `${plane} queda casi pegado a la superficie, sin cortarla.`;
   }
   if (k < min || k > max) return "A esta altura el plano no toca la superficie.";
   return "A esta altura no se ve ningún corte.";

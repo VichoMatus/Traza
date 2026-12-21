@@ -1,54 +1,43 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Challenges } from "@/components/challenges/Challenges";
 import { SectionFallback } from "@/components/layout/SectionShell";
 import { cx } from "@/components/ui/cx";
-import { decodeState, encodeState } from "@/lib/state/share";
+import { decodeState } from "@/lib/state/share";
 import { Explore } from "./Explore";
-import { EXAMPLE, SECTION, type ExploreState } from "./state";
 
 type Tab = "explorar" | "retos";
 
 export function Sinusoidal() {
   const param = useSearchParams().get("s");
-  const [{ tab, waitFor, switched }, setView] = useState<{
+  const [{ tab, waiting, switched }, setView] = useState<{
     tab: Tab;
-    /** Valor que debe tener la URL antes de mostrar la pestaña nueva. */
-    waitFor?: string | null;
+    /** La URL todavía tiene el estado de la otra pestaña. */
+    waiting: boolean;
     switched: boolean;
   }>(() => ({
     tab: decodeState("retos", param) === null ? "explorar" : "retos",
+    waiting: false,
     switched: false,
   }));
-  const saved = useRef<Record<Tab, string | null>>({ explorar: null, retos: null });
 
-  const rememberExplore = useCallback((state: ExploreState) => {
-    saved.current.explorar = state === EXAMPLE ? null : encodeState(SECTION, state);
-  }, []);
-
-  // Cada sección lee la URL al montarse; Next la actualiza un instante después del cambio.
-  if (waitFor !== undefined && waitFor === param) setView({ tab, switched });
+  // Cada pestaña lee la URL al montarse; Next la actualiza un instante después del cambio.
+  if (waiting && param === null) setView({ tab, waiting: false, switched });
 
   function open(next: Tab) {
     if (next === tab) return;
     const url = new URL(window.location.href);
-    if (tab === "retos") saved.current.retos = url.searchParams.get("s");
-    const target = saved.current[next];
-    if (target) url.searchParams.set("s", target);
-    else url.searchParams.delete("s");
+    url.searchParams.delete("s");
     window.history.replaceState(null, "", url);
-    setView({ tab: next, waitFor: target, switched: true });
+    // Sin nada en la URL, useSectionState recupera lo último hecho en esa pestaña.
+    setView({ tab: next, waiting: true, switched: true });
   }
 
-  if (waitFor !== undefined) return <SectionFallback title="Funciones sinusoidales" />;
+  if (waiting) return <SectionFallback title="Funciones sinusoidales" />;
   const tabs = <Tabs current={tab} onOpen={open} takeFocus={switched} />;
-  return tab === "retos" ? (
-    <Challenges tabs={tabs} />
-  ) : (
-    <Explore tabs={tabs} onState={rememberExplore} />
-  );
+  return tab === "retos" ? <Challenges tabs={tabs} /> : <Explore tabs={tabs} />;
 }
 
 function Tabs({

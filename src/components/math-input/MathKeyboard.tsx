@@ -4,7 +4,7 @@ import type { MathfieldElement } from "mathlive";
 import { useState, type ReactNode, type Ref } from "react";
 import { Tex } from "@/components/ui/Tex";
 import { cx } from "@/components/ui/cx";
-import { insert, press, type } from "./mathlive";
+import { erase, insert, press, type } from "./mathlive";
 
 interface Key {
   name: string;
@@ -62,7 +62,7 @@ const FUNCTION_KEYS: Key[] = [
 const EDIT_KEYS: Key[] = [
   { name: "mover a la izquierda", label: <Icon d="M15 5l-7 7 7 7" />, press: (f) => press(f, "moveToPreviousChar") },
   { name: "mover a la derecha", label: <Icon d="M9 5l7 7-7 7" />, press: (f) => press(f, "moveToNextChar") },
-  { name: "borrar", label: <Icon d="M9 5h12v14H9l-7-7zM12 9l6 6M18 9l-6 6" />, press: (f) => press(f, "deleteBackward") },
+  { name: "borrar", label: <Icon d="M9 5h12v14H9l-7-7zM12 9l6 6M18 9l-6 6" />, press: erase },
 ];
 
 function Icon({ d }: { d: string }) {

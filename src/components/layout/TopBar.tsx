@@ -43,6 +43,10 @@ export function TopBar() {
               <Link
                 key={href}
                 href={href}
+                // Ya estás aquí: recargar la sección borraría de la URL lo que llevas.
+                onClick={(event) => {
+                  if (active && !event.ctrlKey && !event.metaKey) event.preventDefault();
+                }}
                 aria-current={active ? "page" : undefined}
                 className={cx(
                   "flex min-h-11 flex-1 items-center justify-center border-b-4 px-1 text-center font-semibold leading-tight sm:whitespace-nowrap sm:min-h-14 sm:flex-none sm:px-3",
@@ -68,7 +72,6 @@ export function TopBar() {
           <button
             type="button"
             className={setting}
-            aria-pressed={presentation}
             title="Agranda la letra para proyectar en clases"
             onClick={() => setPresentation(!presentation)}
           >

@@ -48,6 +48,12 @@ describe("sampleFunction", () => {
     const pole = sample((x) => 0.0001 / (x * x), [-9.7, 10]);
     expect(Math.max(...pole.flat().map((p) => p[1]))).toBeGreaterThan(5);
   });
+  it("tiene un tope de trabajo", () => {
+    let calls = 0;
+    const segments = sample((x) => (calls++, Math.tan(999 * x)));
+    expect(calls).toBeLessThan(45_000);
+    expect(hasFalseLine(segments)).toBe(false);
+  });
   it("soporta funciones que no existen en ningún punto", () => {
     expect(sample(() => NaN)).toEqual([]);
   });

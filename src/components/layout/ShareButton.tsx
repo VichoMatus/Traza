@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/Button";
 
 export function ShareButton({ getUrl }: { getUrl: () => string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
-  const [url, setUrl] = useState("");
 
   useEffect(() => {
     if (status !== "copied") return;
@@ -14,10 +13,8 @@ export function ShareButton({ getUrl }: { getUrl: () => string }) {
   }, [status]);
 
   async function copy() {
-    const link = getUrl();
-    setUrl(link);
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(getUrl());
       setStatus("copied");
     } catch {
       setStatus("manual");
@@ -38,7 +35,7 @@ export function ShareButton({ getUrl }: { getUrl: () => string }) {
           <input
             readOnly
             autoFocus
-            value={url}
+            value={getUrl()}
             onFocus={(event) => event.target.select()}
             className="mt-1 min-h-11 w-full rounded-lg border border-control bg-hoja px-3"
           />

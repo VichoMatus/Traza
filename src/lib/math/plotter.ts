@@ -1,3 +1,4 @@
+import { MAX_SOURCE } from "@/lib/math/latex";
 import { compileExpression, type Compiled } from "./expression";
 import { formatNumber } from "./format";
 import { sampleFunction, type Point, type RealFunction } from "./sample";
@@ -9,7 +10,6 @@ export const NAMES = ["f", "g", "h", "p", "q", "r"] as const;
 export type FunctionName = (typeof NAMES)[number];
 export const COLOR_COUNT = 6;
 export const PARAMETER = { min: -5, max: 5, step: 0.1, initial: 1 } as const;
-const MAX_LATEX = 2000;
 
 export interface PlotFunction {
   name: FunctionName;
@@ -38,7 +38,7 @@ export function parsePlot(raw: unknown): PlotState | null {
   if (!isRecord(raw) || !Array.isArray(raw.functions)) return null;
   const functions: PlotFunction[] = [];
   for (const item of raw.functions.slice(0, NAMES.length) as unknown[]) {
-    if (!isRecord(item) || typeof item.latex !== "string" || item.latex.length > MAX_LATEX) continue;
+    if (!isRecord(item) || typeof item.latex !== "string" || item.latex.length > MAX_SOURCE) continue;
     const name = NAMES.find((candidate) => candidate === item.name);
     if (!name || functions.some((f) => f.name === name)) continue;
     functions.push({

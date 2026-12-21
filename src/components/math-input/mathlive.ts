@@ -1,5 +1,5 @@
 import type { InlineShortcutDefinitions, MathfieldElement, Selector } from "mathlive";
-import { latexToSpanish } from "@/lib/math/latex";
+import { dropOpenFence, latexToSpanish } from "@/lib/math/latex";
 
 /** Solo lo que un alumno escribe a propósito: el resto de las letras quedan como letras. */
 const SHORTCUTS: InlineShortcutDefinitions = {
@@ -10,6 +10,9 @@ const SHORTCUTS: InlineShortcutDefinitions = {
       "ln", "log", "exp",
     ].map((name) => [name, `\\operatorname{${name}}`]),
   ),
+  seno: "\\operatorname{sen}",
+  coseno: "\\operatorname{cos}",
+  tangente: "\\operatorname{tan}",
   sin: "\\operatorname{sen}",
   arcsin: "\\operatorname{arcsen}",
   sinh: "\\operatorname{senh}",
@@ -78,7 +81,7 @@ export async function createMathfield(parent: HTMLElement, label: string): Promi
       event.preventDefault();
       event.stopPropagation();
       if (!text || text.length > 500) return;
-      insert(field, latexToSpanish(text.includes("\\") ? text : text.replace(/\^(\d{2,})/g, "^{$1}")));
+      insert(field, latexToSpanish(text.includes("\\") ? text : text.replace(/([_^])(\d{2,})/g, "$1{$2}").replace(/(\d) (?=\d{3}(?!\d))/g, "$1")));
     },
     { capture: true },
   );
@@ -117,9 +120,14 @@ function followTyping(field: MathfieldElement) {
         const continues = /[\d.,]/.test(key);
         // Con un solo dígito MathLive ya bajó, salvo en funciones como sen².
         const alreadyOut = power.length === 1 && !ofFunction;
-        if (continues && alreadyOut) run(field, "moveToPreviousChar");
-        else if (!continues && !alreadyOut) run(field, "moveAfterParent");
+        // En x^3^2 el segundo exponente va sobre el 3.
+        if ((continues || key === "^") && alreadyOut) run(field, "moveToPreviousChar");
+        else if (!continues && key !== "^" && !alreadyOut) run(field, "moveAfterParent");
       } else if (power && ofFunction && key === "(") run(field, "moveAfterParent");
+
+      // Tras x^3^2 queda un exponente abierto: "+1" va abajo.
+      if (/\^\d\^\d$/.test(before) && !/[\d.,^]/.test(key)) run(field, "moveAfterParent");
+      if (key === "(" && /log_\d+$/.test(before)) run(field, "moveAfterParent");
 
       const justOpened = WRAPPERS.test(before) && !field.selectionIsCollapsed;
       if (justOpened && key === " ") {
@@ -151,6 +159,12 @@ function followTyping(field: MathfieldElement) {
     "keydown",
     (event) => {
       const { key } = event;
+      if (key === "Backspace" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        erase(field);
+        return;
+      }
       if (key.length > 1) {
         if (!["Shift", "AltGraph", "Dead"].includes(key)) typing.reset();
         return;
@@ -175,6 +189,18 @@ const run = (field: MathfieldElement, command: Selector) => field.executeCommand
 export const press = (field: MathfieldElement, command: Selector) => {
   typings.get(field)?.reset();
   run(field, command);
+};
+
+/** Borra hacia atrás. Borrar el "(" de sen(x) saca también el ")", que MathLive deja suelto. */
+export const erase = (field: MathfieldElement) => {
+  press(field, "deleteBackward");
+  const latex = read(field);
+  const fixed = dropOpenFence(latex);
+  if (fixed === latex) return;
+  const { position } = field;
+  field.setValue(fixed, { silenceNotifications: true });
+  field.position = Math.max(0, position - 1);
+  field.dispatchEvent(new Event("input"));
 };
 
 /** Inserta una plantilla: #0 es la selección, #@ lo que está antes del cursor, #? una casilla. */

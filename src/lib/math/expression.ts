@@ -1,5 +1,5 @@
 import { create, all, type MathNode } from "mathjs/number";
-import { FUNCTION_NAMES, latexToExpression } from "./latex";
+import { FUNCTION_NAMES, INVERSE, latexToExpression } from "./latex";
 import { MathInputError, messages } from "./errors";
 
 const math = create(all ?? {}, {});
@@ -14,7 +14,7 @@ export interface Compiled {
   parameters: string[];
   /** Nunca lanza errores: devuelve NaN donde la función no existe. */
   evaluate: (scope: Scope) => number;
-  /** Derivada respecto de una variable, o null si math.js no sabe calcularla. */
+  /** Derivada respecto de una variable, o null si es muy larga o math.js no sabe calcularla. */
   derivative: (variable: "x" | "y") => ((scope: Scope) => number) | null;
 }
 
@@ -25,10 +25,13 @@ export interface CompileError {
 
 export type CompileResult = Compiled | CompileError;
 
-const ALLOWED_FUNCTIONS = new Set([...Object.values(FUNCTION_NAMES), "nthRoot"]);
+const ALLOWED_FUNCTIONS = new Set([
+  ...Object.values(FUNCTION_NAMES), ...Object.values(INVERSE), "nthRoot",
+]);
 const ALLOWED_NODES = new Set([
   "ConstantNode", "SymbolNode", "OperatorNode", "ParenthesisNode", "FunctionNode",
 ]);
+const MAX_DERIVATIVE_NODES = 30;
 const CONSTANTS = new Set(["pi", "e"]);
 
 /** Segunda barrera: solo pasan números, letras, operaciones y funciones de la lista. */
@@ -77,6 +80,8 @@ export function compileExpression(
       parameters,
       evaluate: toFunction(node),
       derivative: (variable) => {
+        // Derivar simbólicamente productos largos puede tardar minutos.
+        if (node.filter(() => true).length > MAX_DERIVATIVE_NODES) return null;
         try {
           return toFunction(math.derivative(node, variable));
         } catch {

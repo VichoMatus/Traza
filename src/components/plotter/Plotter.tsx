@@ -40,9 +40,19 @@ const GREEK: Readonly<Record<string, string>> = {
 type Picked = { name: FunctionName; x: number };
 
 export function Plotter() {
-  const controls = useSectionState("graficar", EXAMPLE, parsePlot);
-  const { state, set } = controls;
+  const section = useSectionState("graficar", EXAMPLE, parsePlot);
+  const { state, set } = section;
   const { functions, params, view } = state;
+  // Deshacer cambia las funciones, no el lugar que se está mirando.
+  const keepingView = (action: () => void) => () => {
+    action();
+    set((current) => ({ ...current, view }), { record: false });
+  };
+  const controls = {
+    ...section,
+    undo: keepingView(section.undo),
+    redo: keepingView(section.redo),
+  };
 
   const [picked, setPicked] = useState<Picked | null>(null);
   const [added, setAdded] = useState<FunctionName | null>(null);
@@ -125,7 +135,8 @@ export function Plotter() {
   function remove(name: FunctionName) {
     set((current) => removeFunction(current, name));
     setAdded(null);
-    addButton.current?.focus();
+    // Después de dibujar: con 6 funciones el botón recién ahí se habilita.
+    requestAnimationFrame(() => addButton.current?.focus());
   }
 
   function loadExample(example: Example2D) {
@@ -180,6 +191,14 @@ export function Plotter() {
           onViewChange={setView}
           onCenter={() => setView(DEFAULT_VIEW)}
           onPick={pick}
+          marks={
+            <>
+              <CurveNames curves={curves} />
+              {picked && pickedCurve && pickedY !== null && Number.isFinite(pickedY) && (
+                <PointMark x={picked.x} y={pickedY} name={picked.name} color={pickedCurve.color} />
+              )}
+            </>
+          }
           overlay={
             <p
               role="status"
@@ -207,10 +226,6 @@ export function Plotter() {
               )
             );
           })}
-          <CurveNames curves={curves} />
-          {picked && pickedCurve && pickedY !== null && Number.isFinite(pickedY) && (
-            <PointMark x={picked.x} y={pickedY} name={picked.name} color={pickedCurve.color} />
-          )}
         </GraphView>
       }
       panel={

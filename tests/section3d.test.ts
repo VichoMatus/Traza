@@ -33,7 +33,7 @@ describe("parse3D", () => {
   it("limita y descarta datos raros", () => {
     expect(parse3D(null)).toBeNull();
     expect(parse3D({ latex: 5 })).toBeNull();
-    expect(parse3D({ latex: "x".repeat(600) })).toBeNull();
+    expect(parse3D({ latex: "x".repeat(2100) })).toBeNull();
     expect(
       parse3D({
         latex: "a*x",

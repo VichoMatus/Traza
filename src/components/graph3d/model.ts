@@ -1,3 +1,4 @@
+import { MAX_SOURCE } from "@/lib/math/latex";
 import { compileExpression, type CompileResult, type Scope } from "@/lib/math/expression";
 import { suggestZRange, type Box, type CutAxis, type SurfaceFunction } from "@/lib/math/surface";
 import { tickStep } from "@/lib/math/view";
@@ -63,11 +64,11 @@ export function withFormula(state: State3D, latex: string): State3D {
 }
 
 export function parse3D(raw: unknown): State3D | null {
-  if (!isRecord(raw) || typeof raw.latex !== "string" || raw.latex.length > 500) return null;
+  if (!isRecord(raw) || typeof raw.latex !== "string" || raw.latex.length > MAX_SOURCE) return null;
   const candidates = [raw.latex, raw.drawn, INITIAL.drawn];
   const drawn = candidates.find(
     (value): value is string =>
-      typeof value === "string" && value.length <= 500 && compileSurface(value).ok,
+      typeof value === "string" && value.length <= MAX_SOURCE && compileSurface(value).ok,
   );
   if (drawn === undefined) return null;
   const compiled = compileSurface(drawn);
