@@ -4,6 +4,7 @@ import { MathInputError, messages } from "./errors";
 
 const math = create(all ?? {}, {});
 
+export type Variable = "x" | "y" | "z";
 export type Scope = Record<string, number>;
 
 export interface Compiled {
@@ -15,7 +16,7 @@ export interface Compiled {
   /** Nunca lanza errores: devuelve NaN donde la función no existe. */
   evaluate: (scope: Scope) => number;
   /** Derivada respecto de una variable, o null si es muy larga o math.js no sabe calcularla. */
-  derivative: (variable: "x" | "y") => ((scope: Scope) => number) | null;
+  derivative: (variable: Variable) => ((scope: Scope) => number) | null;
 }
 
 export interface CompileError {
@@ -68,10 +69,26 @@ function toFunction(node: MathNode): (scope: Scope) => number {
 
 export function compileExpression(
   source: string,
-  variables: readonly ("x" | "y")[] = ["x"],
+  variables: readonly Variable[] = ["x"],
 ): CompileResult {
+  return compileWith(() => latexToExpression(source), variables);
+}
+
+/** Ecuación como x² + y² + z² = r². `evaluate` da la resta de los lados: 0 donde se cumple. */
+export function compileEquation(source: string): CompileResult {
+  return compileWith(() => {
+    const sides = source.split("=");
+    if (sides.length > 2) throw new MathInputError(messages.manyEquals);
+    if (sides.some((side) => !side.trim())) throw new MathInputError(messages.emptySide);
+    const expression = sides.map((side) => `(${latexToExpression(side)})`).join(" - ");
+    if (!/\b[xyz]\b/.test(expression)) throw new MathInputError(messages.noVariables);
+    return expression;
+  }, ["x", "y", "z"]);
+}
+
+function compileWith(translate: () => string, variables: readonly Variable[]): CompileResult {
   try {
-    const expression = latexToExpression(source);
+    const expression = translate();
     const node = math.parse(expression);
     const parameters = check(node, variables);
     return {

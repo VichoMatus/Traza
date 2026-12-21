@@ -1,6 +1,29 @@
 import { MAX_SOURCE } from "@/lib/math/latex";
-import { compileExpression, type CompileResult, type Scope } from "@/lib/math/expression";
-import { suggestZRange, type Box, type CutAxis, type SurfaceFunction } from "@/lib/math/surface";
+import {
+  compileEquation,
+  compileExpression,
+  type Compiled,
+  type CompileError,
+  type Scope,
+} from "@/lib/math/expression";
+import {
+  buildFigure,
+  cutFigure,
+  describeFigureCut,
+  figureNormal,
+} from "@/lib/math/implicit";
+import type { Point } from "@/lib/math/sample";
+import {
+  buildSurface,
+  contourCurves,
+  cutCurve,
+  cutDescription,
+  suggestZRange,
+  type Box,
+  type CutAxis,
+  type SurfaceFunction,
+  type SurfaceMesh,
+} from "@/lib/math/surface";
 import { tickStep } from "@/lib/math/view";
 import { isRecord, readNumber, readOption } from "@/lib/state/share";
 import { EXAMPLES_3D, type Example3D } from "@/lib/data/examples3d";
@@ -33,7 +56,7 @@ export function fromExample(example: Example3D, current?: State3D): State3D {
     latex: example.latex,
     drawn: example.latex,
     size: example.size,
-    parameters: {},
+    parameters: { ...example.parameters },
     k: NO_CUTS,
   };
 }
@@ -43,17 +66,24 @@ const FIRST: Example3D = EXAMPLES_3D.find((example) => /silla/i.test(example.nam
 
 export const INITIAL: State3D = fromExample(FIRST);
 
-/** Como compileExpression, pero reserva la z (el resultado) y la k (el plano). */
-export function compileSurface(latex: string): CompileResult {
-  const result = compileExpression(latex, ["x", "y"]);
+/** z = f(x, y), o f(x, y) = …: una altura por cada punto del piso. */
+const HEIGHT = /^\s*(?:z|[a-zA-Z]\s*(?:\\m?left)?\(\s*x\s*,\s*y\s*(?:\\m?right)?\))\s*=/;
+
+export type CompiledSurface = (Compiled & { equation: boolean }) | CompileError;
+
+/** Acepta el lado derecho de z = f(x, y) o una ecuación con x, y, z. La k es del plano. */
+export function compileSurface(latex: string): CompiledSurface {
+  const [, right = ""] = latex.split("=");
+  const isHeight = !latex.includes("=") || (HEIGHT.test(latex) && !/z/.test(right));
+  const result = isHeight ? compileExpression(latex, ["x", "y"]) : compileEquation(latex);
   if (!result.ok) return result;
   if (result.parameters.includes("z")) {
-    return { ok: false, error: "La z es el resultado. Escribe la función solo con x e y." };
+    return { ok: false, error: "Para usar la z escribe una ecuación. Por ejemplo: x² + y² + z² = 4" };
   }
   if (result.parameters.includes("k")) {
     return { ok: false, error: "La letra k ya se usa para mover el plano. Cámbiala por a o b." };
   }
-  return result;
+  return { ...result, equation: !isHeight };
 }
 
 /** Cambia la fórmula. Si tiene un error, se sigue dibujando la anterior. */
@@ -92,41 +122,77 @@ export function parse3D(raw: unknown): State3D | null {
   };
 }
 
+/** Lo que necesita la escena, sea z = f(x, y) o una ecuación. */
 export interface Surface {
-  f: SurfaceFunction;
-  /** Derivadas parciales, si se pueden calcular. */
-  gradient: ((x: number, y: number) => [number, number]) | null;
+  /** Viene de una ecuación: los tres ejes usan la misma escala, para que la esfera sea redonda. */
+  equation: boolean;
   box: Box;
   parameters: string[];
-  /** La función no existe en ninguna parte de la zona. */
+  /** No hay nada que dibujar en esta zona. */
   empty: boolean;
+  mesh: () => SurfaceMesh;
+  /** Dirección perpendicular a la superficie, si se puede calcular. */
+  normal: ((x: number, y: number, z: number) => [number, number, number]) | null;
+  cut: (axis: CutAxis, k: number) => Point[][];
+  describe: (axis: CutAxis, k: number, points: Point[][]) => string;
+  levels: (heights: readonly number[], resolution?: number) => Point[][][];
 }
 
 export function createSurface(latex: string, values: Scope, size: number): Surface {
   const compiled = compileSurface(latex);
   if (!compiled.ok) throw new Error(compiled.error);
-  const { evaluate, parameters } = compiled;
+  const { evaluate, parameters, equation } = compiled;
   // Un solo objeto que se reutiliza: esto se evalúa miles de veces por dibujo.
-  const scope: Scope = { x: 0, y: 0 };
+  const scope: Scope = { x: 0, y: 0, z: 0 };
   for (const name of parameters) scope[name] = values[name] ?? 1;
-  const at = (run: (scope: Scope) => number) => (x: number, y: number) => {
+  const at = (run: (scope: Scope) => number) => (x: number, y: number, z = 0) => {
     scope.x = x;
     scope.y = y;
+    scope.z = z;
     return run(scope);
   };
-  const f = at(evaluate);
+  const side: [number, number] = [-size, size];
+
+  if (equation) {
+    const f = at(evaluate);
+    const box: Box = { x: side, y: side, z: side };
+    const mesh = buildFigure(f, box);
+    return {
+      equation,
+      box,
+      parameters,
+      empty: mesh.indices.length === 0,
+      mesh: () => mesh,
+      normal: figureNormal(f, box),
+      cut: (axis, k) => cutFigure(f, box, axis, k),
+      describe: (axis, k, points) => describeFigureCut(f, box, axis, k, points),
+      levels: (heights, resolution) => heights.map((z) => cutFigure(f, box, "z", z, resolution)),
+    };
+  }
+
+  const height = at(evaluate);
+  const f: SurfaceFunction = (x, y) => height(x, y);
   const dx = compiled.derivative("x");
   const dy = compiled.derivative("y");
   const fx = dx && at(dx);
   const fy = dy && at(dy);
-  const side: [number, number] = [-size, size];
   const suggested = suggestZRange(f, side, side);
   const box: Box = {
     x: side,
     y: side,
     z: parameters.length > 0 ? steadyRange(suggested) : suggested,
   };
-  return { f, gradient: fx && fy ? (x, y) => [fx(x, y), fy(x, y)] : null, box, parameters, empty: isEmpty(f, size) };
+  return {
+    equation,
+    box,
+    parameters,
+    empty: isEmpty(f, size),
+    mesh: () => buildSurface(f, box),
+    normal: fx && fy ? (x, y) => [-fx(x, y), -fy(x, y), 1] : null,
+    cut: (axis, k) => cutCurve(f, box, axis, k),
+    describe: (axis, k, points) => cutDescription(f, box, axis, k, points),
+    levels: (heights, resolution) => contourCurves(f, box, heights, resolution),
+  };
 }
 
 function isEmpty(f: SurfaceFunction, size: number): boolean {

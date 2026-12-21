@@ -11,7 +11,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Slider } from "@/components/ui/Slider";
 import { EXAMPLES_3D } from "@/lib/data/examples3d";
 import { formatNumber } from "@/lib/math/format";
-import { contourCurves, contourLevels, cutCurve, cutDescription } from "@/lib/math/surface";
+import { contourLevels } from "@/lib/math/surface";
 import { useSectionState } from "@/lib/state/useSectionState";
 import { CutGraph } from "./CutGraph";
 import type { Graph3DProps } from "./Graph3D";
@@ -63,17 +63,15 @@ export function Section3D() {
   );
   const slider = cutSlider(surface.box[axis], axis, state.k[axis]);
   const k = slider.value;
-  const cut = useMemo(() => cutCurve(surface.f, surface.box, axis, k), [surface, axis, k]);
+  const cut = useMemo(() => surface.cut(axis, k), [surface, axis, k]);
   const description = useMemo(
-    () => cutDescription(surface.f, surface.box, axis, k, cut),
+    () => surface.describe(axis, k, cut),
     [surface, axis, k, cut],
   );
   const levels = useMemo(() => {
     if (!state.levels) return null;
     const heights = contourLevels(surface.box.z);
-    const curves = contourCurves(
-      surface.f,
-      surface.box,
+    const curves = surface.levels(
       heights,
       // Con barras (a, b…) se recalcula seguido: menos detalle, más fluido.
       surface.parameters.length > 0 ? 64 : undefined,
@@ -82,15 +80,19 @@ export function Section3D() {
   }, [surface, state.levels]);
 
   const example = EXAMPLES_3D.find((item) => item.latex === state.latex);
+  const isEquation = state.latex.includes("=");
   const explanation = surface.empty ? (
     <p className="font-semibold text-error">
-      La función no existe en esta zona, por eso no se ve nada. Cambia la función o agranda la zona en
-      «Más opciones».
+      {surface.equation
+        ? "Ningún punto de esta zona cumple la ecuación, por eso no se ve nada. Mueve las barras o agranda la zona en «Más opciones»."
+        : "La función no existe en esta zona, por eso no se ve nada. Cambia la función o agranda la zona en «Más opciones»."}
     </p>
   ) : (
     <p>
       {example?.explanation ??
-        "Cada punto (x, y) del piso tiene una altura z, y todas las alturas juntas forman la superficie. Gírala para verla por todos lados."}
+        (surface.equation
+          ? "La figura son todos los puntos (x, y, z) que cumplen la ecuación. Si usas letras, como r, mueve sus barras para cambiarla."
+          : "Cada punto (x, y) del piso tiene una altura z, y todas las alturas juntas forman la superficie. Gírala para verla por todos lados.")}
     </p>
   );
 
@@ -99,10 +101,15 @@ export function Section3D() {
       title="Gráficos 3D"
       controls={section}
       tabs={
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Ejemplos">
+        <div
+          className="-mx-3 flex gap-2 overflow-x-auto px-3 py-1 sm:mx-0 sm:flex-wrap sm:px-0"
+          role="group"
+          aria-label="Ejemplos"
+        >
           {EXAMPLES_3D.map((item) => (
             <Button
               key={item.id}
+              className="shrink-0"
               variant={item === example ? "primary" : "secondary"}
               aria-pressed={item === example}
               onClick={() => set((now) => fromExample(item, now))}
@@ -129,14 +136,19 @@ export function Section3D() {
       }
       panel={
         <>
+          <div>
           <MathField
-            label="Función de x e y"
-            prefix="z ="
-            variables={["x", "y"]}
+            label="Función de x e y, o ecuación con x, y, z"
+            prefix={isEquation ? undefined : "z ="}
+            variables={["x", "y", "z"]}
             value={state.latex}
             onChange={(latex) => set((now) => withFormula(now, latex), { group: "formula" })}
             error={compiled.ok ? null : compiled.error}
           />
+          <p className="mt-1.5 text-suave">
+            También puedes escribir una ecuación con x, y, z. Cada letra, como r, tendrá su barra.
+          </p>
+          </div>
           {surface.parameters.map((name) => (
             <Slider
               key={name}
@@ -177,6 +189,7 @@ export function Section3D() {
               box={surface.box}
               cut={cut}
               levels={levels}
+              equal={surface.equation}
             />
             <p className="mt-2">{description}</p>
           </div>
@@ -194,7 +207,7 @@ export function Section3D() {
           <MoreOptions>
             <Slider
               label="Zona"
-              hint={`x e y van de ${formatNumber(-size)} a ${formatNumber(size)}`}
+              hint={`${surface.equation ? "x, y, z" : "x e y"} van de ${formatNumber(-size)} a ${formatNumber(size)}`}
               value={size}
               min={SIZE.min}
               max={SIZE.max}

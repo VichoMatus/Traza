@@ -22,15 +22,20 @@ import {
 import { Button } from "@/components/ui/Button";
 import { formatNumber } from "@/lib/math/format";
 import type { Point } from "@/lib/math/sample";
-import { buildSurface, type Box, type CutAxis } from "@/lib/math/surface";
+import type { Box, CutAxis } from "@/lib/math/surface";
 import { tickStep, ticks } from "@/lib/math/view";
 import { usePresentation, useTheme, type Theme } from "@/lib/state/settings";
 import { FatLine } from "./FatLine";
 import type { Surface } from "./model";
 
-/** Mitad del ancho y del alto de la caja en la escena. */
-const HALF = 1.5;
-const HALF_Z = 1.1;
+/** Mitad del ancho (xy) y del alto (z) de la caja en la escena. */
+interface Half {
+  xy: number;
+  z: number;
+}
+const FLAT: Half = { xy: 1.5, z: 1.1 };
+/** Misma escala en los tres ejes: una esfera se ve redonda. */
+const CUBE: Half = { xy: 1.28, z: 1.28 };
 const START = { azimuth: (-55 * Math.PI) / 180, elevation: (27 * Math.PI) / 180, distance: 7.4 };
 /** Giro, elevación y acercamiento de cada tecla. */
 const KEY_MOVES: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -62,12 +67,12 @@ export interface Graph3DProps {
 /** De coordenadas matemáticas a la escena: toda superficie cabe en la misma caja. */
 type ToScene = (x: number, y: number, z: number) => [number, number, number];
 
-function sceneMap(box: Box): ToScene {
+function sceneMap(box: Box, size: Half): ToScene {
   const map = ([from, to]: [number, number], half: number) => {
     const scale = (2 * half) / (to - from);
     return (value: number) => (value - from) * scale - half;
   };
-  const [mx, my, mz] = [map(box.x, HALF), map(box.y, HALF), map(box.z, HALF_Z)];
+  const [mx, my, mz] = [map(box.x, size.xy), map(box.y, size.xy), map(box.z, size.z)];
   return (x, y, z) => [mx(x), my(y), mz(z)];
 }
 
@@ -261,7 +266,8 @@ function Contents({
   thick,
 }: Omit<Graph3DProps, "label"> & { colors: Colors; thick: boolean }) {
   const { box } = surface;
-  const toScene = useMemo(() => sceneMap(box), [box]);
+  const half = surface.equation ? CUBE : FLAT;
+  const toScene = useMemo(() => sceneMap(box, half), [box, half]);
   const cutPoints = useMemo(
     () =>
       toPairs([cut], ([a, b]) =>
@@ -281,9 +287,9 @@ function Contents({
 
   return (
     <>
-      <SurfaceMesh surface={surface} toScene={toScene} colors={colors} />
-      <Axes box={box} toScene={toScene} colors={colors} />
-      <CutPlane axis={axis} at={toScene(k, k, k)[AXIS_INDEX[axis]]} color={colors.cut} />
+      <SurfaceMesh half={half} surface={surface} toScene={toScene} colors={colors} />
+      <Axes half={half} box={box} toScene={toScene} colors={colors} />
+      <CutPlane half={half} axis={axis} at={toScene(k, k, k)[AXIS_INDEX[axis]]} color={colors.cut} />
       {levelPoints && levelPoints.raised.length > 0 && (
         <>
           <FatLine points={levelPoints.raised} color={colors.ink} width={thick ? 2.5 : 1.75} />
@@ -322,26 +328,28 @@ function toPairs(
 }
 
 function SurfaceMesh({
+  half,
   surface,
   toScene,
   colors,
 }: {
+  half: Half;
   surface: Surface;
   toScene: ToScene;
   colors: Colors;
 }) {
-  const geometry = useMemo(() => createGeometry(surface, toScene), [surface, toScene]);
+  const geometry = useMemo(() => createGeometry(surface, toScene, half), [surface, toScene, half]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   // El color depende de la altura; se calcula aparte para no rehacer la malla con el tema.
   useLayoutEffect(() => {
-    geometry.setAttribute("color", heightColors(geometry, colors));
-  }, [geometry, colors]);
+    geometry.setAttribute("color", heightColors(geometry, colors, half.z));
+  }, [geometry, colors, half]);
   const invalidate = useThree((three) => three.invalidate);
   useEffect(() => invalidate(), [invalidate, geometry, colors]);
 
   const span = surface.box.x[1] - surface.box.x[0];
-  const step = (tickStep(span, 12) / span) * 2 * HALF;
+  const step = (tickStep(span, 12) / span) * 2 * half.xy;
   const line = new Color(colors.dark ? "#ffffff" : colors.ink);
 
   return (
@@ -376,8 +384,8 @@ function SurfaceMesh({
   );
 }
 
-function createGeometry({ f, gradient, box }: Surface, toScene: ToScene): BufferGeometry {
-  const { positions, indices } = buildSurface(f, box);
+function createGeometry({ mesh, normal, box }: Surface, toScene: ToScene, half: Half): BufferGeometry {
+  const { positions, indices } = mesh();
   const placed = new Float32Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) {
     placed.set(toScene(positions[i] ?? 0, positions[i + 1] ?? 0, positions[i + 2] ?? 0), i);
@@ -386,27 +394,27 @@ function createGeometry({ f, gradient, box }: Surface, toScene: ToScene): Buffer
   geometry.setAttribute("position", new BufferAttribute(placed, 3));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
-  if (!gradient) return geometry;
+  if (!normal) return geometry;
 
   // Con las derivadas el sombreado queda exacto; donde no existen se usa el de la malla.
   const normals = geometry.getAttribute("normal");
-  const scaleX = (2 * HALF) / (box.x[1] - box.x[0]);
-  const scaleY = (2 * HALF) / (box.y[1] - box.y[0]);
-  const scaleZ = (2 * HALF_Z) / (box.z[1] - box.z[0]);
+  const stretchX = (box.x[1] - box.x[0]) / half.xy;
+  const stretchY = (box.y[1] - box.y[0]) / half.xy;
+  const stretchZ = (box.z[1] - box.z[0]) / half.z;
   for (let i = 0; i < normals.count; i++) {
-    const [dx, dy] = gradient(positions[3 * i] ?? 0, positions[3 * i + 1] ?? 0);
-    const nx = (-dx * scaleZ) / scaleX;
-    const ny = (-dy * scaleZ) / scaleY;
-    const length = Math.hypot(nx, ny, 1);
-    if (!Number.isFinite(length)) continue;
+    const [x, y, z] = normal(positions[3 * i] ?? 0, positions[3 * i + 1] ?? 0, positions[3 * i + 2] ?? 0);
+    const [nx, ny, nz] = [x * stretchX, y * stretchY, z * stretchZ];
+    const length = Math.hypot(nx, ny, nz);
+    if (!Number.isFinite(length) || length === 0) continue;
     // Mismo lado que las caras de la malla.
-    const side = normals.getZ(i) < 0 ? -1 : 1;
-    normals.setXYZ(i, (side * nx) / length, (side * ny) / length, side / length);
+    const along = nx * normals.getX(i) + ny * normals.getY(i) + nz * normals.getZ(i);
+    const size = along < 0 ? -length : length;
+    normals.setXYZ(i, nx / size, ny / size, nz / size);
   }
   return geometry;
 }
 
-function heightColors(geometry: BufferGeometry, colors: Colors): BufferAttribute {
+function heightColors(geometry: BufferGeometry, colors: Colors, top: number): BufferAttribute {
   const position = geometry.getAttribute("position");
   const soften = (value: string) =>
     new Color(value).offsetHSL(0, 0, colors.dark ? 0 : 0.2);
@@ -414,15 +422,25 @@ function heightColors(geometry: BufferGeometry, colors: Colors): BufferAttribute
   const values = new Float32Array(position.count * 3);
   const color = new Color();
   for (let i = 0; i < position.count; i++) {
-    const t = Math.min(1, Math.max(-1, position.getZ(i) / HALF_Z));
+    const t = Math.min(1, Math.max(-1, position.getZ(i) / top));
     color.copy(middle).lerp(t < 0 ? low : high, Math.abs(t));
     color.toArray(values, i * 3);
   }
   return new BufferAttribute(values, 3);
 }
 
-function CutPlane({ axis, at, color }: { axis: CutAxis; at: number; color: string }) {
-  const [a, b] = axis === "z" ? [HALF, HALF] : [HALF, HALF_Z];
+function CutPlane({
+  half,
+  axis,
+  at,
+  color,
+}: {
+  half: Half;
+  axis: CutAxis;
+  at: number;
+  color: string;
+}) {
+  const [a, b] = axis === "z" ? [half.xy, half.xy] : [half.xy, half.z];
   const { corners, border } = useMemo(() => {
     const place = (u: number, v: number) =>
       axis === "x" ? [0, u, v] : axis === "y" ? [u, 0, v] : [u, v, 0];
@@ -452,7 +470,18 @@ function CutPlane({ axis, at, color }: { axis: CutAxis; at: number; color: strin
 }
 
 /** Caja con números en los bordes que quedan hacia afuera según desde dónde se mira. */
-function Axes({ box, toScene, colors }: { box: Box; toScene: ToScene; colors: Colors }) {
+function Axes({
+  half,
+  box,
+  toScene,
+  colors,
+}: {
+  half: Half;
+  box: Box;
+  toScene: ToScene;
+  colors: Colors;
+}) {
+  const { xy: HALF, z: HALF_Z } = half;
   const [sides, setSides] = useState({ x: 1, y: -1, floor: 1 });
   useFrame(({ camera }) => {
     const x = camera.position.x < 0 ? -1 : 1;
@@ -488,7 +517,7 @@ function Axes({ box, toScene, colors }: { box: Box; toScene: ToScene; colors: Co
       floor.push(-HALF, at, -HALF_Z, HALF, at, -HALF_Z);
     }
     return { frame: new Float32Array(frame), floor: new Float32Array(floor) };
-  }, [marks, toScene]);
+  }, [marks, toScene, HALF, HALF_Z]);
 
   const labels = useMemo<Label[]>(() => {
     const outX = sides.x * sides.floor * (HALF + 0.2);
@@ -519,7 +548,7 @@ function Axes({ box, toScene, colors }: { box: Box; toScene: ToScene; colors: Co
       { at: new Vector3(sides.x * sides.floor * (HALF + 0.55), 0, -HALF_Z - 0.2), text: "y", name: true },
       { at: new Vector3(cornerX, cornerY, HALF_Z + 0.3), text: "z", name: true },
     ];
-  }, [marks, sides, toScene]);
+  }, [marks, sides, toScene, HALF, HALF_Z]);
 
   return (
     <>

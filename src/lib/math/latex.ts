@@ -467,6 +467,8 @@ export function displayName(fn: string): string {
 
 export function latexToExpression(source: string): string {
   if (source.length > MAX_SOURCE) throw new MathInputError(messages.tooLong);
+  const equal = source.indexOf("=");
+  if (equal >= 0 && !source.slice(equal + 1).trim()) throw new MathInputError(messages.emptySide);
   // "y = ...", "f(x) = ..." y "z = ..." se aceptan: solo importa el lado derecho.
   const body = source.replace(
     /^\s*(?:[yz]|[a-zA-Z]\s*(?:\\m?left)?\(\s*x\s*(?:,\s*y\s*)?(?:\\m?right)?\))\s*=/,

@@ -4,7 +4,7 @@ Aplicación web para explorar funciones matemáticas y entender lo que se ve. Es
 
 - **Graficar**: varias funciones a la vez, con barras deslizantes para letras como `a` o `b`.
 - **Funciones sinusoidales**: amplitud, período, desfase y línea media sobre el gráfico, con círculo unitario y cinco retos.
-- **Gráficos 3D**: superficies `z = f(x, y)` con planos de corte y curvas de nivel.
+- **Gráficos 3D**: superficies `z = f(x, y)` y figuras dadas por una ecuación, como la esfera `x² + y² + z² = r²`, con barras para sus valores, planos de corte y curvas de nivel.
 
 ## Ejecutarla en tu computador
 
@@ -70,6 +70,19 @@ En `src/lib/data/examples3d.ts`:
   latex: "x^2",
   size: 3, // x e y van de −3 a 3
   explanation: "Es una parábola estirada. Mueve el corte en y: siempre sale la misma curva.",
+},
+```
+
+También sirve una ecuación con `x`, `y`, `z`. Cada letra tiene su barra y `parameters` dice dónde parte:
+
+```ts
+{
+  id: "tubo",
+  name: "Tubo acostado",
+  latex: "x^2+z^2=r^2",
+  size: 5,
+  parameters: { r: 2 },
+  explanation: "Es un cilindro acostado sobre el eje y. Mueve r para hacerlo más ancho.",
 },
 ```
 

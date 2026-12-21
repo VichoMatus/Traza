@@ -59,6 +59,9 @@ const FUNCTION_KEYS: Key[] = [
   letter("x"), char("(", "abrir paréntesis"), char(")", "cerrar paréntesis"),
 ];
 
+/** Para ecuaciones como x² + y² + z² = r². */
+const EQUATION_KEYS: Key[] = [letter("z"), char("=", "igual"), letter("r")];
+
 const EDIT_KEYS: Key[] = [
   { name: "mover a la izquierda", label: <Icon d="M15 5l-7 7 7 7" />, press: (f) => press(f, "moveToPreviousChar") },
   { name: "mover a la derecha", label: <Icon d="M9 5l7 7-7 7" />, press: (f) => press(f, "moveToNextChar") },
@@ -83,12 +86,14 @@ export function MathKeyboard({
   ref,
   field,
   hasY,
+  hasZ,
   onDone,
 }: {
   id: string;
   ref: Ref<HTMLDivElement>;
   field: MathfieldElement;
   hasY: boolean;
+  hasZ: boolean;
   onDone: () => void;
 }) {
   const [functions, setFunctions] = useState(false);
@@ -119,7 +124,7 @@ export function MathKeyboard({
           functions ? "grid-cols-3" : "grid-cols-6",
         )}
       >
-        {(functions ? FUNCTION_KEYS : numberKeys(hasY)).map((key) => button(key, PLAIN))}
+        {(functions ? [...FUNCTION_KEYS, ...(hasZ ? EQUATION_KEYS : [])] : numberKeys(hasY)).map((key) => button(key, PLAIN))}
       </div>
       <div className="mt-1 grid auto-rows-[2.75rem] grid-cols-[auto_1fr_1fr_1fr_auto] gap-1">
         <button

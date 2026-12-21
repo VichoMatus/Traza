@@ -20,6 +20,9 @@ export const messages = {
   subscript: "No uses subíndices. Escribe solo una letra, como a o b.",
   tooLong: "La función es muy larga. Prueba con una más corta.",
   equals: "Escribe solo lo que va después del signo =. Por ejemplo: 2x + 1",
+  emptySide: "Falta escribir algo al lado del signo =.",
+  manyEquals: "Hay más de un signo =. Deja solo uno.",
+  noVariables: "A la ecuación le falta x, y o z. Por ejemplo: x² + y² + z² = 4",
   unknownSymbol: (symbol: string) => `No conozco el símbolo «${symbol}». Bórralo y prueba de nuevo.`,
   unknownFunction: (name: string, suggestion: string | null) =>
     suggestion

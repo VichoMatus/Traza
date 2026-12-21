@@ -19,7 +19,7 @@ export interface MathFieldProps {
   /** Texto fijo antes del campo, por ejemplo "f(x) =". */
   prefix?: string;
   /** Letras que ofrece el teclado en pantalla. */
-  variables?: readonly ("x" | "y")[];
+  variables?: readonly ("x" | "y" | "z")[];
   /** Enfoca el campo al aparecer (y abre el teclado en pantallas táctiles). */
   autoFocus?: boolean;
 }
@@ -246,6 +246,7 @@ export function MathField({ value, onChange, label, error = null, prefix, variab
           ref={keyboard}
           field={field}
           hasY={variables?.includes("y") ?? false}
+          hasZ={variables?.includes("z") ?? false}
           onDone={finish}
         />
       )}

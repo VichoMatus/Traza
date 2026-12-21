@@ -806,12 +806,12 @@ function emptySlice(f: SurfaceFunction, box: Box, axis: "x" | "y", k: number): s
   return "En este corte la superficie no existe. Mueve el plano para encontrarla.";
 }
 
-function isClosed(points: Point[]): boolean {
+export function isClosed(points: Point[]): boolean {
   const [first, last] = [points[0], points[points.length - 1]];
   return points.length > 3 && first?.[0] === last?.[0] && first?.[1] === last?.[1];
 }
 
-function isStraight(points: Point[]): boolean {
+export function isStraight(points: Point[]): boolean {
   const [first, last] = [points[0], points[points.length - 1]];
   if (!first || !last) return false;
   const [dx, dy] = [last[0] - first[0], last[1] - first[1]];
@@ -822,7 +822,7 @@ function isStraight(points: Point[]): boolean {
   );
 }
 
-function segmentsCross([one = [], two = []]: Point[][]): boolean {
+export function segmentsCross([one = [], two = []]: Point[][]): boolean {
   const [a, b, c, d] = [one[0], one[one.length - 1], two[0], two[two.length - 1]];
   if (!a || !b || !c || !d) return false;
   const side = (p: Point, q: Point, r: Point) =>

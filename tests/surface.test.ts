@@ -289,7 +289,7 @@ describe("ejemplos 3D", () => {
     expect(ids).toEqual(expect.arrayContaining(["plano", "paraboloide", "silla", "onda"]));
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it.each(EXAMPLES_3D.map((example) => [example.name, example] as const))("%s", (_, example) => {
+  it.each(EXAMPLES_3D.filter(({ latex }) => !latex.includes("=")).map((example) => [example.name, example] as const))("%s", (_, example) => {
     const f = compiled(example.latex);
     const range: [number, number] = [-example.size, example.size];
     const box: Box = { x: range, y: range, z: suggestZRange(f, range, range) };
