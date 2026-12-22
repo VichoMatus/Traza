@@ -4,7 +4,7 @@ Aplicación web para explorar funciones matemáticas y entender lo que se ve. Es
 
 - **Graficar**: varias funciones a la vez, con barras deslizantes para letras como `a` o `b`.
 - **Funciones sinusoidales**: amplitud, período, desfase y línea media sobre el gráfico, con círculo unitario y cinco retos.
-- **Gráficos 3D**: superficies `z = f(x, y)` y figuras dadas por una ecuación, como la esfera `x² + y² + z² = r²`, con barras para sus valores, planos de corte y curvas de nivel.
+- **Gráficos 3D**: superficies `z = f(x, y)` y figuras dadas por una ecuación, como la esfera `x² + y² + z² = r²`, con barras para sus valores, planos de corte y curvas de nivel. En «Sólido encerrado» se escriben varias superficies y la app muestra la figura que encierran, con su volumen aproximado.
 
 ## Ejecutarla en tu computador
 
@@ -83,6 +83,20 @@ También sirve una ecuación con `x`, `y`, `z`. Cada letra tiene su barra y `par
   size: 5,
   parameters: { r: 2 },
   explanation: "Es un cilindro acostado sobre el eje y. Mueve r para hacerlo más ancho.",
+},
+```
+
+### Un sólido encerrado
+
+En `src/lib/data/examplesSolid.ts`:
+
+```ts
+{
+  id: "tetraedro",
+  name: "Tetraedro",
+  surfaces: ["x+2y+3z=6"], // tal como salen en el enunciado, hasta 6
+  octant: true, // solo donde x, y, z son positivos
+  explanation: "Un plano inclinado corta la esquina.",
 },
 ```
 

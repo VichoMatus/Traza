@@ -72,7 +72,7 @@ const HEIGHT = /^\s*(?:z|[a-zA-Z]\s*(?:\\m?left)?\(\s*x\s*,\s*y\s*(?:\\m?right)?
 export type CompiledSurface = (Compiled & { equation: boolean }) | CompileError;
 
 /** Acepta el lado derecho de z = f(x, y) o una ecuación con x, y, z. La k es del plano. */
-export function compileSurface(latex: string): CompiledSurface {
+export function compileSurface(latex: string, { allowK = false } = {}): CompiledSurface {
   const [, right = ""] = latex.split("=");
   const isHeight = !latex.includes("=") || (HEIGHT.test(latex) && !/z/.test(right));
   const result = isHeight ? compileExpression(latex, ["x", "y"]) : compileEquation(latex);
@@ -80,7 +80,7 @@ export function compileSurface(latex: string): CompiledSurface {
   if (result.parameters.includes("z")) {
     return { ok: false, error: "Para usar la z escribe una ecuación. Por ejemplo: x² + y² + z² = 4" };
   }
-  if (result.parameters.includes("k")) {
+  if (!allowK && result.parameters.includes("k")) {
     return { ok: false, error: "La letra k ya se usa para mover el plano. Cámbiala por a o b." };
   }
   return { ...result, equation: !isHeight };
